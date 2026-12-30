@@ -1,11 +1,7 @@
 package main
-import (
-	"math/rand"
-	"time"
-)
+
+import "math/rand/v2"
 
 func RandomChoice(data []string) string {
-	rand.Seed(time.Now().UnixNano())
-	z := rand.Intn(len(data))
-	return data[z]
+	return data[rand.IntN(len(data))]
 }

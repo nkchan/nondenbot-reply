@@ -1,10 +1,8 @@
 module github.com/nkchan/nondenbot-reply/bot
 
-go 1.17
+go 1.27
 
 require (
-	github.com/aws/aws-lambda-go v1.29.0
-	github.com/line/line-bot-sdk-go/v7 v7.14.0
+	github.com/aws/aws-lambda-go v1.55.1
+	github.com/line/line-bot-sdk-go/v8 v8.24.0
 )
-
-require github.com/line/line-bot-sdk-go v7.8.0+incompatible

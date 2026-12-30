@@ -8,20 +8,8 @@ import (
 
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/aws/aws-lambda-go/lambda"
-	"github.com/line/line-bot-sdk-go/linebot"
+	"github.com/line/line-bot-sdk-go/v8/linebot/messaging_api"
 )
-
-type Response events.APIGatewayProxyResponse
-
-func UnmarshalLineRequest(data []byte) (LineRequest, error) {
-	var r LineRequest
-	err := json.Unmarshal(data, &r)
-	return r, err
-}
-
-func (r *LineRequest) Marshal() ([]byte, error) {
-	return json.Marshal(r)
-}
 
 type LineRequest struct {
 	Events      []Event `json:"events"`
@@ -43,79 +31,69 @@ type Message struct {
 }
 
 type Source struct {
-	UserID string `json:"userId"`
-	GroupID string `json:"GroupId"`
-	Type   string `json:"type"`
+	UserID  string `json:"userId"`
+	GroupID string `json:"groupId"`
+	Type    string `json:"type"`
 }
 
-func (data Source) GetId() string{
-	if data.Type == "user" {
-		return data.UserID 
-	} else if data.Type == "group" {
-		return data.GroupID 
+func (data Source) GetId() string {
+	switch data.Type {
+	case "user":
+		return data.UserID
+	case "group":
+		return data.GroupID
 	}
 	return "error"
 }
 
-func Handler(request events.APIGatewayProxyRequest) (events.APIGatewayProxyResponse, error) {
+func ok() (events.APIGatewayV2HTTPResponse, error) {
+	return events.APIGatewayV2HTTPResponse{Body: "aaa", StatusCode: 200}, nil
+}
 
-	bot, err := linebot.New(
-		os.Getenv("LINE_CHANNEL_SECRET"),
-		os.Getenv("LINE_ACCESS_TOKEN"),
-	)
-
-	if err != nil {
-		log.Fatal(err)
+func Handler(request events.APIGatewayV2HTTPRequest) (events.APIGatewayV2HTTPResponse, error) {
+	var myLineRequest LineRequest
+	if err := json.Unmarshal([]byte(request.Body), &myLineRequest); err != nil {
+		log.Printf("json parse error: %v", err)
+		return ok()
 	}
-	log.Print(request.Headers)
-	log.Print(request.Body)
-	log.Print(bot.GetBotInfo().Do())
-	log.Print(err)
-
-	log.Print("start json parse")
-	myLineRequest, err := UnmarshalLineRequest([]byte(request.Body))
-	if err != nil {
-		log.Fatal(err)
-	}
-
 	if len(myLineRequest.Events) == 0 {
-		return events.APIGatewayProxyResponse{
-			Body:       "aaa",
-			StatusCode: 200,
-		}, nil
+		return ok()
 	}
 
-	log.Print("start create reply message")
-	message := strings.Split(myLineRequest.Events[0].Message.Text, " ")
-	source := myLineRequest.Events[0].Source
-	var result = ""
+	event := myLineRequest.Events[0]
+	message := strings.Split(event.Message.Text, " ")
+	if len(message) < 2 || message[0] != "bot" {
+		return ok()
+	}
 
-	if message[0] == "bot" {
-		switch message[1] {
-		case "rand":
-			result = RandomChoice(message[2:])
-
-		case "id":
-			result = source.GetId()
-
-		default:
+	var result string
+	switch message[1] {
+	case "rand":
+		if len(message) < 3 {
 			result = "Please enter rand or id"
-		}
 		} else {
+			result = RandomChoice(message[2:])
+		}
+	case "id":
+		result = event.Source.GetId()
+	default:
+		result = "Please enter rand or id"
 	}
-	
 
-	if _, err = bot.ReplyMessage(myLineRequest.Events[0].ReplyToken, linebot.NewTextMessage(result)).Do(); err != nil {
-		log.Fatal(err)
+	bot, err := messaging_api.NewMessagingApiAPI(os.Getenv("LINE_ACCESS_TOKEN"))
+	if err != nil {
+		log.Printf("line client error: %v", err)
+		return ok()
 	}
-	log.Print(myLineRequest)
-	log.Print(err)
-
-	return events.APIGatewayProxyResponse{
-		Body:       "aaa",
-		StatusCode: 200,
-	}, nil
-
+	if _, err := bot.ReplyMessage(&messaging_api.ReplyMessageRequest{
+		ReplyToken: event.ReplyToken,
+		Messages: []messaging_api.MessageInterface{
+			messaging_api.TextMessage{Text: result},
+		},
+	}); err != nil {
+		log.Printf("reply error: %v", err)
+	}
+	return ok()
 }
 
 func main() {

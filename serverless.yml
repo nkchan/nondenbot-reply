@@ -1,29 +1,31 @@
 service: nondenbot-reply
 
-frameworkVersion: '2'
+frameworkVersion: '3'
 
 provider:
   name: aws
-  runtime: go1.x
+  runtime: provided.al2023
+  architecture: x86_64
   lambdaHashingVersion: 20201221
   stage: ${opt:stage, self:custom.defaultStage}
   region: ap-northeast-1
+  httpApi:
+    payload: '2.0'
   environment:
-    LINE_CHANNEL_SECRET: LINE_CHANNEL_ACCESS_TOKEN_STRING
-    LINE_ACCESS_TOKEN:  LINE_ACCESS_TOKEN_STRING
+    LINE_CHANNEL_SECRET: ${env:LINE_CHANNEL_SECRET}
+    LINE_ACCESS_TOKEN: ${env:LINE_ACCESS_TOKEN}
 
 custom:
   defaultStage: stage
 
-
 package:
   patterns:
     - '!./**'
-    - ./bin/**
+    - ./bootstrap
 
 functions:
   bot:
-    handler: bin/bot
+    handler: bootstrap
     events:
       - httpApi:
           path: /reply-bot

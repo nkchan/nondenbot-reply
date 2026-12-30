@@ -1,32 +1,36 @@
 name: check
+
 on:
   pull_request:
 
 jobs:
   test:
     name: test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v2
-      - uses: actions/setup-go@v2
-        with:
-          go-version: '1.17.8' # The Go version to download (if necessary) and use.
+      - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v2
-      - name: npm install
-        run: npm install -g serverless@2.64.1
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Serverless Framework
+        run: npm install -g serverless@3
+
+      - name: go vet and test
+        run: |
+          go vet ./...
+          go test ./...
 
       - name: make build
         run: make build
 
-      - name: make serverless yml channel
-        run: python3 replace.py
+      - name: serverless package
+        run: sls package --stage dev --verbose
         env:
-          LINE_CHANNEL_SECRET: ${{ secrets.LINE_BOT_CHANNEL_SECRET_STAGE }}
-          LINE_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN_STAGE }}
-
-      - name: serverless deploy
-        run: sls deploy --stage dev
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          LINE_CHANNEL_SECRET: dummy
+          LINE_ACCESS_TOKEN: dummy
